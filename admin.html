@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Espace admin — Propheties Technologies</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="supabase-config.js"></script>
+<style>
+:root{
+  --bg:#fbfcff; --bg-soft:#f1f3fc; --surface:#ffffff; --border:#e6e9f6; --border-strong:#d3d8f0;
+  --cyan:#1aa3d6; --cyan-soft:#e6f7fd; --indigo:#4536c9; --indigo-soft:#eeecfb; --indigo-deep:#241d5e;
+  --text:#14172e; --text-muted:#5b6082; --text-dim:#9296b8; --radius:14px;
+  --ff-display:'Space Grotesk',sans-serif; --ff-body:'Inter',sans-serif; --ff-mono:'JetBrains Mono',monospace;
+  --shadow:0 20px 50px -25px rgba(20,23,64,0.2);
+  --ok:#1a9c5c; --warn:#c97a12;
+}
+*{box-sizing:border-box; margin:0; padding:0;}
+body{background:var(--bg); color:var(--text); font-family:var(--ff-body); line-height:1.6;}
+h1,h2,h3{font-family:var(--ff-display); font-weight:700;}
+a{color:var(--indigo);}
+
+/* ---- shell layout ---- */
+.shell{display:flex; min-height:100vh;}
+.sidebar{
+  width:250px; background:var(--indigo-deep); color:#fff; flex-shrink:0;
+  position:sticky; top:0; height:100vh; overflow-y:auto; padding:26px 20px;
+}
+.sidebar .brand{display:flex; align-items:center; gap:10px; margin-bottom:34px;}
+.sidebar .brand img{height:34px; filter:brightness(0) invert(1);}
+.sidebar .brand strong{font-family:var(--ff-display); font-size:14px;}
+.sidebar .brand small{display:block; font-family:var(--ff-mono); font-size:9px; color:rgba(255,255,255,0.5); letter-spacing:.1em;}
+.tab-btn{
+  display:flex; align-items:center; gap:10px; width:100%; text-align:left; background:none; border:none;
+  color:rgba(255,255,255,0.7); padding:12px 14px; border-radius:10px; font-family:var(--ff-body); font-size:14px;
+  cursor:pointer; margin-bottom:4px; font-weight:500; transition:background .2s, color .2s;
+}
+.tab-btn:hover{background:rgba(255,255,255,0.08); color:#fff;}
+.tab-btn.active{background:linear-gradient(135deg,var(--cyan),var(--indigo)); color:#fff;}
+.sidebar-foot{margin-top:30px; padding-top:20px; border-top:1px solid rgba(255,255,255,0.15);}
+.sidebar-foot a{display:block; font-size:12.5px; color:rgba(255,255,255,0.6); margin-bottom:10px;}
+.sidebar-foot a:hover{color:#8fe3ff;}
+
+.main{flex:1; padding:34px 44px 100px; max-width:900px;}
+.topbar{display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; flex-wrap:wrap; gap:14px;}
+.topbar h1{font-size:1.5rem;}
+.topbar p{color:var(--text-muted); font-size:14px; margin-top:4px;}
+.status-pill{
+  font-family:var(--ff-mono); font-size:11.5px; padding:6px 12px; border-radius:20px;
+  background:var(--cyan-soft); color:var(--cyan); border:1px solid var(--border-strong); font-weight:600;
+}
+.status-pill.dirty{background:#fff3e0; color:var(--warn);}
+
+.panel{display:none;}
+.panel.active{display:block;}
+.card{background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:24px; margin-bottom:20px; box-shadow:var(--shadow);}
+.card h3{font-size:1rem; margin-bottom:4px;}
+.card .hint{font-size:12.5px; color:var(--text-dim); margin-bottom:18px;}
+.field{margin-bottom:16px;}
+.field label{display:block; font-family:var(--ff-mono); font-size:11px; letter-spacing:.05em; text-transform:uppercase; color:var(--text-dim); margin-bottom:6px; font-weight:600;}
+.field input, .field textarea, .field select{
+  width:100%; background:var(--bg-soft); border:1px solid var(--border-strong); border-radius:9px;
+  padding:11px 13px; font-family:var(--ff-body); font-size:14px; color:var(--text); outline:none; transition:border-color .2s;
+}
+.field input:focus, .field textarea:focus{border-color:var(--indigo);}
+.field textarea{resize:vertical; min-height:70px;}
+.two-col{display:grid; grid-template-columns:1fr 1fr; gap:16px;}
+.lang-tag{display:inline-block; font-family:var(--ff-mono); font-size:10px; padding:2px 8px; border-radius:10px; margin-bottom:6px; font-weight:700;}
+.lang-tag.fr{background:var(--indigo-soft); color:var(--indigo);}
+.lang-tag.en{background:var(--cyan-soft); color:var(--cyan);}
+.bullets-list textarea{font-family:var(--ff-mono); font-size:12.5px;}
+.subitem{border:1px solid var(--border); border-radius:12px; padding:18px; margin-bottom:14px; background:var(--bg-soft);}
+.subitem-title{font-family:var(--ff-mono); font-size:11px; color:var(--text-dim); margin-bottom:12px; font-weight:700; text-transform:uppercase;}
+
+.action-bar{
+  position:sticky; bottom:0; background:rgba(251,252,255,0.92); backdrop-filter:blur(10px);
+  border-top:1px solid var(--border); padding:16px 44px; display:flex; gap:12px; align-items:center;
+  margin:0 -44px; margin-top:30px;
+}
+.btn{
+  font-family:var(--ff-mono); font-size:13px; padding:12px 22px; border-radius:9px; cursor:pointer; border:1px solid transparent;
+  display:inline-flex; align-items:center; gap:8px; font-weight:600; transition:transform .2s, box-shadow .2s;
+}
+.btn-primary{background:linear-gradient(135deg,var(--cyan),var(--indigo)); color:#fff;}
+.btn-primary:hover{transform:translateY(-2px); box-shadow:0 10px 25px -8px rgba(69,54,201,.5);}
+.btn-outline{background:#fff; border-color:var(--border-strong); color:var(--text);}
+.btn-outline:hover{border-color:var(--indigo);}
+.msg-ok{color:var(--ok); font-family:var(--ff-mono); font-size:12.5px; font-weight:600;}
+
+.intro-card{background:linear-gradient(135deg, var(--indigo-soft), var(--cyan-soft)); border:1px solid var(--border-strong);}
+.intro-card h3{margin-bottom:10px;}
+.intro-card p{font-size:13.5px; color:var(--text-muted); margin-bottom:8px;}
+.intro-card ol{margin-left:18px; font-size:13.5px; color:var(--text-muted);}
+.intro-card li{margin-bottom:6px;}
+
+@media (max-width:900px){
+  .shell{flex-direction:column;}
+  .sidebar{width:100%; height:auto; position:relative; display:flex; flex-wrap:wrap; gap:6px; padding:16px 20px;}
+  .sidebar .brand{width:100%;}
+  .main{padding:24px 20px 100px;}
+  .action-bar{margin:0 -20px; padding:14px 20px;}
+  .two-col{grid-template-columns:1fr;}
+}
+</style>
+</head>
+<body>
+
+<!-- ===== ÉCRAN DE CONNEXION ===== -->
+<div id="loginScreen" style="min-height:100vh; display:flex; align-items:center; justify-content:center; background:var(--indigo-deep); padding:20px;">
+  <div style="background:#fff; border-radius:16px; padding:40px; max-width:380px; width:100%; box-shadow:0 30px 80px -20px rgba(0,0,0,0.4);">
+    <img src="assets/logo-transparent.png" alt="" style="height:44px; margin-bottom:20px;">
+    <h2 style="font-size:1.3rem; margin-bottom:6px;">Espace admin</h2>
+    <p style="color:var(--text-muted); font-size:13.5px; margin-bottom:24px;">Connecte-toi pour gérer le contenu du site.</p>
+    <div class="field"><label>Email</label><input type="email" id="loginEmail" autocomplete="username"></div>
+    <div class="field"><label>Mot de passe</label><input type="password" id="loginPassword" autocomplete="current-password"></div>
+    <button class="btn btn-primary" id="loginBtn" style="width:100%; justify-content:center; margin-top:6px;">Se connecter</button>
+    <p id="loginError" style="color:#c0392b; font-size:12.5px; margin-top:12px; font-family:var(--ff-mono);"></p>
+    <p id="loginSetupWarning" style="display:none; background:#fff3e0; color:var(--warn); font-size:12px; padding:10px 12px; border-radius:8px; margin-top:16px;">
+      ⚠️ Supabase n'est pas encore configuré (fichier supabase-config.js). L'admin fonctionne pour l'instant en mode local uniquement.
+    </p>
+  </div>
+</div>
+
+<div class="shell" id="adminShell" style="display:none;">
+  <!-- ===== SIDEBAR ===== -->
+  <aside class="sidebar">
+    <div class="brand">
+      <img src="assets/logo-transparent.png" alt="">
+      <div><strong>Espace admin</strong><small>PROPHETIES TECH</small></div>
+    </div>
+    <button class="tab-btn active" data-tab="intro">🏠 Accueil admin</button>
+    <button class="tab-btn" data-tab="hero">🎯 Bannière (Hero)</button>
+    <button class="tab-btn" data-tab="services">🧩 Services</button>
+    <button class="tab-btn" data-tab="gallery">🖼️ Galerie</button>
+    <button class="tab-btn" data-tab="process">🔁 Méthode</button>
+    <button class="tab-btn" data-tab="portfolio">💼 Réalisations</button>
+    <button class="tab-btn" data-tab="about">🏢 À propos</button>
+    <button class="tab-btn" data-tab="contact">✉️ Contact</button>
+    <div class="sidebar-foot">
+      <a href="index.html" target="_blank">↗ Voir le site public</a>
+      <a href="#" id="resetBtn">↺ Réinitialiser mes modifs</a>
+      <a href="#" id="logoutBtn">⎋ Se déconnecter</a>
+    </div>
+  </aside>
+
+  <!-- ===== MAIN ===== -->
+  <main class="main">
+    <div class="topbar">
+      <div>
+        <h1 id="pageTitle">Accueil admin</h1>
+        <p id="pageDesc">Bienvenue dans ton espace de gestion de contenu.</p>
+      </div>
+      <span class="status-pill" id="statusPill">✓ à jour</span>
+    </div>
+
+    <!-- INTRO -->
+    <div class="panel active" data-panel="intro">
+      <div class="card intro-card">
+        <h3>Comment ça marche ?</h3>
+        <p>Ce panneau te permet de modifier <strong>tous les textes et images</strong> du site sans toucher au code.</p>
+        <ol>
+          <li>Modifie le contenu dans les onglets à gauche (Bannière, Services, Réalisations...).</li>
+          <li>Clique sur <strong>« Télécharger data.js »</strong> en bas de page.</li>
+          <li>Remplace le fichier <code>data.js</code> par cette nouvelle version sur ton hébergement (ou demande-moi de le faire).</li>
+          <li>Actualise le site public : tes changements apparaissent.</li>
+        </ol>
+      </div>
+      <div class="card">
+        <h3>Important à savoir</h3>
+        <p class="hint" style="margin-bottom:12px;">Ce site est actuellement un site statique (sans serveur ni base de données) — c'est le choix le plus simple, rapide et économique pour démarrer. Ce panneau fonctionne donc comme un <strong>éditeur local</strong> : tes modifications sont préparées ici, puis exportées en un clic.</p>
+        <p class="hint">Quand ton activité grandira (formulaires enregistrés automatiquement, plusieurs personnes qui modifient le site en même temps, espace client...), on pourra passer à une vraie base de données. Dis-le-moi quand tu seras prêt, je m'en occuperai avec toi.</p>
+      </div>
+    </div>
+
+    <!-- HERO -->
+    <div class="panel" data-panel="hero">
+      <div class="card">
+        <h3>Texte d'accroche (bannière principale)</h3>
+        <p class="hint">C'est la première chose que voient tes visiteurs.</p>
+        <div class="field"><span class="lang-tag fr">FR</span><label>Titre</label><textarea data-path="hero.title.fr"></textarea></div>
+        <div class="field"><span class="lang-tag en">EN</span><label>Title</label><textarea data-path="hero.title.en"></textarea></div>
+        <div class="field"><span class="lang-tag fr">FR</span><label>Sous-titre</label><textarea data-path="hero.lead.fr"></textarea></div>
+        <div class="field"><span class="lang-tag en">EN</span><label>Subtitle</label><textarea data-path="hero.lead.en"></textarea></div>
+        <div class="two-col">
+          <div class="field"><span class="lang-tag fr">FR</span><label>Bouton 1</label><input data-path="hero.cta1.fr"></div>
+          <div class="field"><span class="lang-tag en">EN</span><label>Button 1</label><input data-path="hero.cta1.en"></div>
+        </div>
+        <div class="two-col">
+          <div class="field"><span class="lang-tag fr">FR</span><label>Bouton 2</label><input data-path="hero.cta2.fr"></div>
+          <div class="field"><span class="lang-tag en">EN</span><label>Button 2</label><input data-path="hero.cta2.en"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SERVICES -->
+    <div class="panel" data-panel="services">
+      <div id="servicesContainer"></div>
+    </div>
+
+    <!-- GALLERY -->
+    <div class="panel" data-panel="gallery">
+      <div id="galleryContainer"></div>
+    </div>
+
+    <!-- PROCESS -->
+    <div class="panel" data-panel="process">
+      <div id="processContainer"></div>
+    </div>
+
+    <!-- PORTFOLIO -->
+    <div class="panel" data-panel="portfolio">
+      <div id="portfolioContainer"></div>
+    </div>
+
+    <!-- ABOUT -->
+    <div class="panel" data-panel="about">
+      <div class="card">
+        <h3>Texte de présentation</h3>
+        <div class="field"><span class="lang-tag fr">FR</span><label>Titre</label><input data-path="about.title.fr"></div>
+        <div class="field"><span class="lang-tag en">EN</span><label>Title</label><input data-path="about.title.en"></div>
+        <div class="field"><span class="lang-tag fr">FR</span><label>Paragraphe 1</label><textarea data-path="about.p1.fr"></textarea></div>
+        <div class="field"><span class="lang-tag en">EN</span><label>Paragraph 1</label><textarea data-path="about.p1.en"></textarea></div>
+        <div class="field"><span class="lang-tag fr">FR</span><label>Paragraphe 2</label><textarea data-path="about.p2.fr"></textarea></div>
+        <div class="field"><span class="lang-tag en">EN</span><label>Paragraph 2</label><textarea data-path="about.p2.en"></textarea></div>
+        <div class="field">
+          <label>Photo</label>
+          <img id="aboutImgPreview" src="" alt="" style="max-width:180px; border-radius:10px; margin-bottom:10px; display:none; border:1px solid var(--border);">
+          <input data-path="about.image" id="aboutImageInput">
+          <input type="file" id="aboutImageUpload" accept="image/*" style="margin-top:8px;">
+          <p class="hint" style="margin-top:6px;">Colle un lien d'image, ou choisis directement une photo depuis ton ordinateur/téléphone (elle sera hébergée automatiquement).</p>
+        </div>
+      </div>
+      <div id="valuesContainer"></div>
+    </div>
+
+    <!-- CONTACT -->
+    <div class="panel" data-panel="contact">
+      <div class="card">
+        <h3>Coordonnées</h3>
+        <div class="field"><label>Email</label><input data-path="contact.email"></div>
+        <div class="field"><label>Téléphone affiché</label><input data-path="contact.phone_display"></div>
+        <div class="field"><label>Lien WhatsApp (format https://wa.me/225XXXXXXXXXX)</label><input data-path="contact.whatsapp_link"></div>
+        <div class="field"><span class="lang-tag fr">FR</span><label>Adresse</label><input data-path="contact.address.fr"></div>
+        <div class="field"><span class="lang-tag en">EN</span><label>Address</label><input data-path="contact.address.en"></div>
+        <div class="field"><label>Lien Facebook</label><input data-path="contact.facebook"></div>
+      </div>
+    </div>
+
+    <!-- ACTION BAR -->
+    <div class="action-bar">
+      <button class="btn btn-primary" id="saveOnlineBtn">☁ Enregistrer en ligne</button>
+      <button class="btn btn-outline" id="downloadBtn">⬇ Télécharger une sauvegarde (data.js)</button>
+      <button class="btn btn-outline" id="importBtn">⬆ Importer un data.js</button>
+      <input type="file" id="importFile" accept=".js" style="display:none;">
+      <span class="msg-ok" id="saveMsg"></span>
+    </div>
+  </main>
+</div>
+
+<script src="data.js"></script>
+<script>
+/* ============ SUPABASE CLIENT & AUTH ============ */
+const SB_CONFIGURED = window.SUPABASE_URL && window.SUPABASE_URL.indexOf('COLLE_ICI') === -1;
+let sb = null;
+if(SB_CONFIGURED && window.supabase){
+  sb = window.supabase.createClient(window.SUPABASE_URL, window.SUPABASE_ANON_KEY);
+}
+
+let ORIGINAL = JSON.parse(JSON.stringify(window.SITE_DATA));
+let DATA = JSON.parse(JSON.stringify(window.SITE_DATA));
+let dirty = false;
+
+async function checkSession(){
+  if(!SB_CONFIGURED){
+    document.getElementById('loginSetupWarning').style.display = 'block';
+    return false;
+  }
+  const { data: { session } } = await sb.auth.getSession();
+  return !!session;
+}
+
+async function enterAdmin(){
+  document.getElementById('loginScreen').style.display = 'none';
+  document.getElementById('adminShell').style.display = 'flex';
+  await loadFromSupabase();
+}
+
+async function loadFromSupabase(){
+  if(!sb) return;
+  try{
+    const { data, error } = await sb.from('site_content').select('value').eq('id','main').single();
+    if(!error && data && data.value){
+      DATA = data.value;
+      ORIGINAL = JSON.parse(JSON.stringify(data.value));
+      bindSimpleFields(); renderServicesForm(); renderGalleryForm(); renderProcessForm(); renderPortfolioForm(); renderValuesForm();
+    }
+  }catch(err){
+    console.warn('Chargement Supabase impossible, contenu local affiché.', err);
+  }
+}
+
+document.getElementById('loginBtn').addEventListener('click', async ()=>{
+  const email = document.getElementById('loginEmail').value.trim();
+  const pass = document.getElementById('loginPassword').value;
+  const errEl = document.getElementById('loginError');
+  errEl.textContent = '';
+  if(!SB_CONFIGURED){
+    errEl.textContent = "Supabase n'est pas encore configuré — vérifie supabase-config.js.";
+    return;
+  }
+  const { error } = await sb.auth.signInWithPassword({ email, password: pass });
+  if(error){ errEl.textContent = 'Connexion refusée : ' + error.message; return; }
+  await enterAdmin();
+});
+document.getElementById('loginPassword').addEventListener('keydown', (e)=>{
+  if(e.key === 'Enter') document.getElementById('loginBtn').click();
+});
+
+document.getElementById('logoutBtn').addEventListener('click', async (e)=>{
+  e.preventDefault();
+  if(sb) await sb.auth.signOut();
+  location.reload();
+});
+
+(async ()=>{
+  const hasSession = await checkSession();
+  if(hasSession){ await enterAdmin(); }
+})();
+
+const titles = {
+  intro: ["Accueil admin", "Bienvenue dans ton espace de gestion de contenu."],
+  hero: ["Bannière (Hero)", "Le texte d'accroche visible en haut de la page d'accueil."],
+  services: ["Services", "Les 4 domaines d'expertise présentés sur le site."],
+  gallery: ["Galerie", "Les 3 photos affichées dans la section « En image »."],
+  process: ["Méthode", "Les 4 étapes de votre façon de travailler."],
+  portfolio: ["Réalisations", "Les projets mis en avant sur le site."],
+  about: ["À propos", "Le texte de présentation de l'entreprise et ses valeurs."],
+  contact: ["Contact", "Les coordonnées affichées sur le site."]
+};
+
+/* ---- tab navigation ---- */
+document.querySelectorAll('.tab-btn').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+    document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+    btn.classList.add('active');
+    const tab = btn.dataset.tab;
+    document.querySelector(`.panel[data-panel="${tab}"]`).classList.add('active');
+    document.getElementById('pageTitle').textContent = titles[tab][0];
+    document.getElementById('pageDesc').textContent = titles[tab][1];
+  });
+});
+
+/* ---- helpers to get/set nested path like "hero.title.fr" ---- */
+function getPath(obj, path){ return path.split('.').reduce((o,k)=>o&&o[k], obj); }
+function setPath(obj, path, val){
+  const keys = path.split('.');
+  let cur = obj;
+  for(let i=0;i<keys.length-1;i++){ cur = cur[keys[i]]; }
+  cur[keys[keys.length-1]] = val;
+}
+function markDirty(){
+  dirty = true;
+  const pill = document.getElementById('statusPill');
+  pill.textContent = '● modifications non exportées';
+  pill.classList.add('dirty');
+}
+
+/* ---- bind simple [data-path] fields ---- */
+function bindSimpleFields(){
+  document.querySelectorAll('[data-path]').forEach(el=>{
+    const path = el.dataset.path;
+    el.value = getPath(DATA, path) ?? '';
+    el.addEventListener('input', ()=>{
+      setPath(DATA, path, el.value);
+      markDirty();
+    });
+  });
+}
+
+/* ---- SERVICES (fixed 4 items) ---- */
+function renderServicesForm(){
+  const c = document.getElementById('servicesContainer');
+  c.innerHTML = DATA.services.map((s,i)=>`
+    <div class="card">
+      <h3>Service ${i+1}</h3>
+      <p class="hint">Icône actuelle : ${s.icon} — accent : ${s.accent}</p>
+      <div class="field"><span class="lang-tag fr">FR</span><label>Titre</label><input data-arr="services.${i}.title.fr"></div>
+      <div class="field"><span class="lang-tag en">EN</span><label>Title</label><input data-arr="services.${i}.title.en"></div>
+      <div class="field"><span class="lang-tag fr">FR</span><label>Description</label><textarea data-arr="services.${i}.desc.fr"></textarea></div>
+      <div class="field"><span class="lang-tag en">EN</span><label>Description</label><textarea data-arr="services.${i}.desc.en"></textarea></div>
+      <div class="field bullets-list"><span class="lang-tag fr">FR</span><label>Points clés (une ligne = un point)</label><textarea data-arr-list="services.${i}.bullets.fr" rows="4"></textarea></div>
+      <div class="field bullets-list"><span class="lang-tag en">EN</span><label>Key points (one per line)</label><textarea data-arr-list="services.${i}.bullets.en" rows="4"></textarea></div>
+    </div>
+  `).join('');
+  bindArrFields();
+}
+
+/* ---- GALLERY (fixed 3 items) ---- */
+function renderGalleryForm(){
+  const c = document.getElementById('galleryContainer');
+  c.innerHTML = DATA.gallery.map((g,i)=>`
+    <div class="card">
+      <h3>Image ${i+1}</h3>
+      <img src="${g.img}" alt="" style="max-width:220px; border-radius:10px; margin-bottom:12px; border:1px solid var(--border);" id="galleryPreview${i}">
+      <div class="field"><label>Lien de l'image</label><input data-arr="gallery.${i}.img" id="galleryUrlInput${i}"></div>
+      <div class="field"><input type="file" accept="image/*" data-gallery-upload="${i}"></div>
+      <div class="two-col">
+        <div class="field"><span class="lang-tag fr">FR</span><label>Légende</label><input data-arr="gallery.${i}.caption.fr"></div>
+        <div class="field"><span class="lang-tag en">EN</span><label>Caption</label><input data-arr="gallery.${i}.caption.en"></div>
+      </div>
+    </div>
+  `).join('');
+  bindArrFields();
+  document.querySelectorAll('[data-gallery-upload]').forEach(input=>{
+    input.addEventListener('change', async (e)=>{
+      const i = input.dataset.galleryUpload;
+      const url = await uploadImage(e.target.files[0], `gallery-${i}-${Date.now()}`);
+      if(url){
+        DATA.gallery[i].img = url;
+        document.getElementById(`galleryUrlInput${i}`).value = url;
+        document.getElementById(`galleryPreview${i}`).src = url;
+        markDirty();
+      }
+    });
+  });
+}
+
+/* ---- PROCESS (fixed 4 items) ---- */
+function renderProcessForm(){
+  const c = document.getElementById('processContainer');
+  c.innerHTML = DATA.process.map((p,i)=>`
+    <div class="card">
+      <h3>Étape ${i+1}</h3>
+      <div class="field"><span class="lang-tag fr">FR</span><label>Titre</label><input data-arr="process.${i}.title.fr"></div>
+      <div class="field"><span class="lang-tag en">EN</span><label>Title</label><input data-arr="process.${i}.title.en"></div>
+      <div class="field"><span class="lang-tag fr">FR</span><label>Description</label><textarea data-arr="process.${i}.desc.fr"></textarea></div>
+      <div class="field"><span class="lang-tag en">EN</span><label>Description</label><textarea data-arr="process.${i}.desc.en"></textarea></div>
+    </div>
+  `).join('');
+  bindArrFields();
+}
+
+/* ---- PORTFOLIO (fixed 6 items) ---- */
+function renderPortfolioForm(){
+  const c = document.getElementById('portfolioContainer');
+  c.innerHTML = DATA.portfolio.map((p,i)=>`
+    <div class="card">
+      <h3>Projet ${i+1}</h3>
+      <div class="field">
+        <label>Catégorie</label>
+        <select data-arr="portfolio.${i}.category">
+          <option value="reseaux">Réseaux</option>
+          <option value="cyber">Cybersécurité</option>
+          <option value="tech">Technologie & Web</option>
+        </select>
+      </div>
+      <div class="two-col">
+        <div class="field"><span class="lang-tag fr">FR</span><label>Étiquette</label><input data-arr="portfolio.${i}.tag.fr"></div>
+        <div class="field"><span class="lang-tag en">EN</span><label>Tag</label><input data-arr="portfolio.${i}.tag.en"></div>
+      </div>
+      <div class="field"><span class="lang-tag fr">FR</span><label>Nom du projet</label><input data-arr="portfolio.${i}.title.fr"></div>
+      <div class="field"><span class="lang-tag en">EN</span><label>Project name</label><input data-arr="portfolio.${i}.title.en"></div>
+      <div class="field"><span class="lang-tag fr">FR</span><label>Description</label><textarea data-arr="portfolio.${i}.desc.fr"></textarea></div>
+      <div class="field"><span class="lang-tag en">EN</span><label>Description</label><textarea data-arr="portfolio.${i}.desc.en"></textarea></div>
+    </div>
+  `).join('');
+  bindArrFields();
+  // set select values after render
+  DATA.portfolio.forEach((p,i)=>{
+    const sel = document.querySelector(`[data-arr="portfolio.${i}.category"]`);
+    if(sel) sel.value = p.category;
+  });
+}
+
+/* ---- ABOUT VALUES (fixed 4 items) ---- */
+function renderValuesForm(){
+  const c = document.getElementById('valuesContainer');
+  c.innerHTML = `<div class="card"><h3>Nos valeurs (4 blocs)</h3>` +
+    DATA.about.values.map((v,i)=>`
+      <div class="subitem">
+        <div class="subitem-title">Valeur ${i+1}</div>
+        <div class="two-col">
+          <div class="field"><span class="lang-tag fr">FR</span><label>Titre</label><input data-arr="about.values.${i}.title.fr"></div>
+          <div class="field"><span class="lang-tag en">EN</span><label>Title</label><input data-arr="about.values.${i}.title.en"></div>
+        </div>
+        <div class="two-col">
+          <div class="field"><span class="lang-tag fr">FR</span><label>Description</label><input data-arr="about.values.${i}.desc.fr"></div>
+          <div class="field"><span class="lang-tag en">EN</span><label>Description</label><input data-arr="about.values.${i}.desc.en"></div>
+        </div>
+      </div>
+    `).join('') + `</div>`;
+  bindArrFields();
+}
+
+/* ---- generic array path get/set: "services.0.title.fr" ---- */
+function getArrPath(path){
+  return path.split('.').reduce((o,k)=> o[isNaN(k)?k:+k], DATA);
+}
+function setArrPath(path, val){
+  const keys = path.split('.');
+  let cur = DATA;
+  for(let i=0;i<keys.length-1;i++){ const k = keys[i]; cur = cur[isNaN(k)?k:+k]; }
+  const last = keys[keys.length-1];
+  cur[isNaN(last)?last:+last] = val;
+}
+function bindArrFields(){
+  document.querySelectorAll('[data-arr]').forEach(el=>{
+    const path = el.dataset.arr;
+    const v = getArrPath(path);
+    if(el.tagName === 'SELECT'){ /* value set separately after options ready */ }
+    else { el.value = v ?? ''; }
+    el.addEventListener('input', ()=>{ setArrPath(path, el.value); markDirty(); });
+    el.addEventListener('change', ()=>{ setArrPath(path, el.value); markDirty(); });
+  });
+  document.querySelectorAll('[data-arr-list]').forEach(el=>{
+    const path = el.dataset.arrList;
+    const v = getArrPath(path);
+    el.value = Array.isArray(v) ? v.join('\n') : '';
+    el.addEventListener('input', ()=>{
+      setArrPath(path, el.value.split('\n').map(s=>s.trim()).filter(Boolean));
+      markDirty();
+    });
+  });
+}
+
+/* ---- image upload to Supabase Storage ---- */
+async function uploadImage(file, keyHint){
+  if(!file) return null;
+  if(!sb){ alert("Supabase n'est pas configuré : impossible d'héberger l'image. Utilise un lien d'image existant à la place."); return null; }
+  const msg = document.getElementById('saveMsg');
+  msg.textContent = '⏳ Envoi de l\'image...';
+  try{
+    const ext = file.name.split('.').pop();
+    const path = `${keyHint}.${ext}`;
+    const { error } = await sb.storage.from('site-images').upload(path, file, { upsert: true });
+    if(error){ msg.textContent = ''; alert('Échec de l\'envoi : ' + error.message); return null; }
+    const { data } = sb.storage.from('site-images').getPublicUrl(path);
+    msg.textContent = '✓ Image envoyée.';
+    setTimeout(()=>{ msg.textContent=''; }, 3000);
+    return data.publicUrl;
+  }catch(err){
+    msg.textContent = '';
+    alert('Erreur lors de l\'envoi de l\'image.');
+    return null;
+  }
+}
+
+document.getElementById('aboutImageUpload').addEventListener('change', async (e)=>{
+  const url = await uploadImage(e.target.files[0], `about-${Date.now()}`);
+  if(url){
+    DATA.about.image = url;
+    document.getElementById('aboutImageInput').value = url;
+    const prev = document.getElementById('aboutImgPreview');
+    prev.src = url; prev.style.display = 'block';
+    markDirty();
+  }
+});
+
+/* ---- save online to Supabase ---- */
+document.getElementById('saveOnlineBtn').addEventListener('click', async ()=>{
+  const msg = document.getElementById('saveMsg');
+  if(!sb){
+    msg.style.color = 'var(--warn)';
+    msg.textContent = "⚠ Supabase non configuré — utilise « Télécharger une sauvegarde » à la place.";
+    return;
+  }
+  msg.style.color = '';
+  msg.textContent = '⏳ Enregistrement...';
+  const { error } = await sb.from('site_content').update({ value: DATA, updated_at: new Date().toISOString() }).eq('id','main');
+  if(error){
+    msg.textContent = ''; alert('Échec de l\'enregistrement : ' + error.message);
+    return;
+  }
+  ORIGINAL = JSON.parse(JSON.stringify(DATA));
+  dirty = false;
+  const pill = document.getElementById('statusPill');
+  pill.textContent = '✓ à jour'; pill.classList.remove('dirty');
+  msg.textContent = '✓ Enregistré en ligne — le site public est à jour.';
+  setTimeout(()=>{ msg.textContent=''; }, 5000);
+});
+
+/* ---- init all forms ---- */
+bindSimpleFields();
+renderServicesForm();
+renderGalleryForm();
+renderProcessForm();
+renderPortfolioForm();
+renderValuesForm();
+
+/* ---- reset ---- */
+document.getElementById('resetBtn').addEventListener('click', (e)=>{
+  e.preventDefault();
+  if(confirm('Annuler toutes tes modifications non exportées ?')){
+    DATA = JSON.parse(JSON.stringify(ORIGINAL));
+    bindSimpleFields();
+    renderServicesForm();
+    renderGalleryForm();
+    renderProcessForm();
+    renderPortfolioForm();
+    renderValuesForm();
+    dirty = false;
+    const pill = document.getElementById('statusPill');
+    pill.textContent = '✓ à jour';
+    pill.classList.remove('dirty');
+  }
+});
+
+/* ---- export data.js ---- */
+document.getElementById('downloadBtn').addEventListener('click', ()=>{
+  const content = `/* =========================================================================
+   PROPHETIES TECHNOLOGIES — DONNÉES DU SITE (généré via l'espace admin)
+   Remplace le fichier data.js existant sur ton hébergement par celui-ci.
+   ========================================================================= */
+
+window.SITE_DATA = ${JSON.stringify(DATA, null, 2)};
+`;
+  const blob = new Blob([content], {type:'text/javascript'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = 'data.js';
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+  const msg = document.getElementById('saveMsg');
+  msg.textContent = '✓ data.js téléchargé — remplace le fichier sur ton hébergement.';
+  setTimeout(()=>{ msg.textContent=''; }, 6000);
+  dirty = false;
+  const pill = document.getElementById('statusPill');
+  pill.textContent = '✓ à jour';
+  pill.classList.remove('dirty');
+});
+
+/* ---- import data.js ---- */
+document.getElementById('importBtn').addEventListener('click', ()=> document.getElementById('importFile').click());
+document.getElementById('importFile').addEventListener('change', (e)=>{
+  const file = e.target.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = (ev)=>{
+    try{
+      const text = ev.target.result;
+      const match = text.match(/window\.SITE_DATA\s*=\s*({[\s\S]*});?\s*$/);
+      if(!match) throw new Error('Format non reconnu');
+      const parsed = JSON.parse(match[1].replace(/;\s*$/, ''));
+      DATA = parsed;
+      ORIGINAL = JSON.parse(JSON.stringify(parsed));
+      bindSimpleFields();
+      renderServicesForm();
+      renderGalleryForm();
+      renderProcessForm();
+      renderPortfolioForm();
+      renderValuesForm();
+      document.getElementById('saveMsg').textContent = '✓ Fichier importé avec succès.';
+      setTimeout(()=>{ document.getElementById('saveMsg').textContent=''; }, 5000);
+    }catch(err){
+      alert('Impossible de lire ce fichier. Vérifie qu\'il s\'agit bien d\'un data.js exporté depuis cet espace admin.');
+    }
+  };
+  reader.readAsText(file);
+});
+
+window.addEventListener('beforeunload', (e)=>{
+  if(dirty){ e.preventDefault(); e.returnValue = ''; }
+});
+</script>
+</body>
+</html>
